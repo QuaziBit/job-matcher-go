@@ -703,6 +703,80 @@ func TestHandleJobDetailAPI_ContentTypeJSON(t *testing.T) {
 	}
 }
 
+func TestHandleJobDetailAPI_AnalysisModeReflectsConfig(t *testing.T) {
+	// Job detail response must always return the Launcher-configured AnalysisMode
+	// (appCfg.AnalysisMode), not the mode used in the last analysis. Regression
+	// test for the bug where lastAnalysisMode was overwritten from a.AnalysisMode.
+	cases := []struct {
+		name         string
+		configMode   string
+		analysisMode string // mode saved in last analysis; empty = no analysis inserted
+		wantMode     string
+	}{
+		{"no analyses uses config standard",       "standard", "",         "standard"},
+		{"no analyses uses config fast",           "fast",     "",         "fast"},
+		{"no analyses uses config detailed",       "detailed", "",         "detailed"},
+		{"last analysis detailed config standard", "standard", "detailed", "standard"},
+		{"last analysis fast config detailed",     "detailed", "fast",     "detailed"},
+		{"last analysis standard config fast",     "fast",     "standard", "fast"},
+		{"last analysis matches config",           "standard", "standard", "standard"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			cleanup := setupTestDB(t)
+			defer cleanup()
+
+			origMode := appCfg.AnalysisMode
+			appCfg.AnalysisMode = tc.configMode
+			defer func() { appCfg.AnalysisMode = origMode }()
+
+			jobID, err := dbInsertJob("https://example.com/job/mode-test", "Dev", "Co", "VA", "desc")
+			if err != nil {
+				t.Fatalf("dbInsertJob failed: %v", err)
+			}
+
+			if tc.analysisMode != "" {
+				rid, err := dbInsertResume("v1", "resume content")
+				if err != nil {
+					t.Fatalf("dbInsertResume failed: %v", err)
+				}
+				_, err = dbInsertAnalysis(Analysis{
+					JobID:         jobID,
+					ResumeID:      rid,
+					Score:         4,
+					AdjustedScore: 4,
+					Reasoning:     "ok.",
+					LLMProvider:   "anthropic",
+					LLMModel:      "claude-opus-4-5",
+					AnalysisMode:  tc.analysisMode,
+				})
+				if err != nil {
+					t.Fatalf("dbInsertAnalysis failed: %v", err)
+				}
+			}
+
+			req := httptest.NewRequest(http.MethodGet, "/api/jobs/1/detail", nil)
+			req.URL.Path = "/api/jobs/" + strconv.FormatInt(jobID, 10) + "/detail"
+			w := httptest.NewRecorder()
+			handleJobActions(w, req)
+
+			if w.Code != http.StatusOK {
+				t.Fatalf("expected 200, got %d", w.Code)
+			}
+			var resp JobDetailAPIResponse
+			if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+				t.Fatalf("failed to decode response: %v", err)
+			}
+			// Must return the config default, NOT the last analysis mode.
+			if resp.AnalysisMode != tc.wantMode {
+				t.Errorf("config=%q last=%q: expected AnalysisMode %q, got %q",
+					tc.configMode, tc.analysisMode, tc.wantMode, resp.AnalysisMode)
+			}
+		})
+	}
+}
+
 // ── GET /api/providers/status ─────────────────────────────────────────────────
 
 func TestHandleProvidersStatus_OK(t *testing.T) {

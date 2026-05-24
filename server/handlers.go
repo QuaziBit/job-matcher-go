@@ -1540,10 +1540,14 @@ func handleJobDetail_API(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Derive last-used resume, provider, model, and mode from the most recent analysis.
+	// Derive last-used resume, provider, and model from the most recent analysis.
+	// AnalysisMode intentionally always reflects the Launcher-configured default
+	// (appCfg.AnalysisMode), not the last analysis mode. The last analysis mode is
+	// already visible in the analyses history list; pre-selecting it in the Run New
+	// Analysis card would silently override whatever the user has configured in the
+	// Launcher.
 	var lastResumeID    int64
 	lastProvider       := "anthropic"
-	lastAnalysisMode   := appCfg.AnalysisMode
 	lastOllamaModel    := appCfg.OllamaModel
 	lastAnthropicModel := appCfg.AnthropicModel
 	lastOpenAIModel    := appCfg.OpenAIModel
@@ -1553,9 +1557,6 @@ func handleJobDetail_API(w http.ResponseWriter, r *http.Request) {
 		lastResumeID = a.ResumeID
 		if a.LLMProvider != "" {
 			lastProvider = a.LLMProvider
-		}
-		if a.AnalysisMode != "" {
-			lastAnalysisMode = a.AnalysisMode
 		}
 		if a.LLMModel != "" {
 			switch lastProvider {
@@ -1613,7 +1614,7 @@ func handleJobDetail_API(w http.ResponseWriter, r *http.Request) {
 		Comparison:     compJSON,
 		LastResumeID:   lastResumeID,
 		LastProvider:   lastProvider,
-		AnalysisMode:   lastAnalysisMode,
+		AnalysisMode:   appCfg.AnalysisMode,
 		OllamaModel:    lastOllamaModel,
 		AnthropicModel: lastAnthropicModel,
 		OpenAIModel:    lastOpenAIModel,

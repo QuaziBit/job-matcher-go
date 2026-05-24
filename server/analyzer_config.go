@@ -38,7 +38,6 @@ var modelMaxMode = map[string]string{
 	"phi3.5:3.8b":   "fast",
 	"llama3.2:1b":   "fast",
 	"gemma3:1b":     "fast",
-	"nemotron-nano": "fast",
 	// standard-capable
 	"llama3.2:3b":    "standard",
 	"gemma3:4b":      "standard",
