@@ -28,6 +28,13 @@ var modeConfigs = map[string]ModeConfig{
 	"fast":     {SnippetLen: 40,  MaxMatched: 5,  MaxMissing: 4,  Suggestions: false, MaxTokens: 800},
 	"standard": {SnippetLen: 70,  MaxMatched: 8,  MaxMissing: 6,  Suggestions: false, MaxTokens: 1800},
 	"detailed": {SnippetLen: 100, MaxMatched: 15, MaxMissing: 10, Suggestions: true,  MaxTokens: 4096},
+	// Thinking-model variants — snippet/count caps fixed regardless of mode
+	// (thinking tokens exhaust the budget before JSON output).
+	// MaxTokens is base mode * 2, capped at 8192.
+	// Suggestions follows base mode (off for fast/standard, on for detailed).
+	"fast_thinking":     {SnippetLen: 60, MaxMatched: 10, MaxMissing: 7, Suggestions: false, MaxTokens: 1600},
+	"standard_thinking": {SnippetLen: 60, MaxMatched: 10, MaxMissing: 7, Suggestions: false, MaxTokens: 3600},
+	"detailed_thinking": {SnippetLen: 60, MaxMatched: 10, MaxMissing: 7, Suggestions: true,  MaxTokens: 8192},
 }
 
 // modelMaxMode maps known Ollama model names to the highest analysis mode

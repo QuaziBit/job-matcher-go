@@ -157,10 +157,10 @@ func analyzeWithOllama(resume, jobDescription string, cfg config.Config) (Analys
 // callOllamaThinking runs two focused calls for thinking models (Gemma 4,
 // DeepSeek-R1, etc.) that stop generating JSON early when given a large schema.
 // Call A: score + reasoning + matched_skills
-// Call B: missing_skills + suggestions
+// Call B: missing_skills + suggestions (suggestions only in detailed mode)
 func callOllamaThinking(resume, jd string, cfg config.Config) (Analysis, error) {
 	effectiveMode := capModeForModel(cfg.AnalysisMode, cfg.OllamaModel)
-	mcfg := getModeConfigFor(effectiveMode)
+	mcfg := getModeConfigFor(effectiveMode + "_thinking")
 	model := cfg.OllamaModel
 	baseURL := cfg.OllamaBaseURL
 	timeout := time.Duration(cfg.OllamaTimeoutSeconds) * time.Second
@@ -168,12 +168,12 @@ func callOllamaThinking(resume, jd string, cfg config.Config) (Analysis, error) 
 		timeout = 600 * time.Second
 	}
 
-	snippetLen := 60
-	maxMatched := 10
-	maxMissing := 7
+	snippetLen := mcfg.SnippetLen
+	maxMatched := mcfg.MaxMatched
+	maxMissing := mcfg.MaxMissing
 
-	log.Printf("→ thinking mode=%s model=%s max_matched=%d max_missing=%d",
-		effectiveMode, model, maxMatched, maxMissing)
+	log.Printf("→ thinking mode=%s model=%s num_predict=%d max_matched=%d max_missing=%d suggestions=%v",
+		effectiveMode, model, mcfg.MaxTokens, maxMatched, maxMissing, mcfg.Suggestions)
 
 	thinkingPrefix := "CRITICAL INSTRUCTION: Your entire response must be a single valid JSON object. " +
 		"Do NOT write any prose, markdown, headers, or explanations. " +
@@ -189,12 +189,21 @@ func callOllamaThinking(resume, jd string, cfg config.Config) (Analysis, error) 
 		`"jd_snippet": "<%d chars max>", "resume_snippet": "<%d chars max>"}]}`,
 		thinkingPrefix, maxMatched, snippetLen, snippetLen)
 
-	sysB := fmt.Sprintf("%sYou are an expert technical recruiter. Evaluate resume vs job description.\n\n"+
-		"Return ONLY this JSON with at most %d missing skills and 3 suggestions:\n"+
-		`{"missing_skills": [{"skill": "...", "severity": "blocker|major|minor", `+
-		`"requirement_type": "hard|preferred|bonus", "jd_snippet": "<%d chars max>"}], `+
-		`"suggestions": [{"title": "...", "detail": "..."}]}`,
-		thinkingPrefix, maxMissing, snippetLen)
+	var sysB string
+	if mcfg.Suggestions {
+		sysB = fmt.Sprintf("%sYou are an expert technical recruiter. Evaluate resume vs job description.\n\n"+
+			"Return ONLY this JSON with at most %d missing skills and 3 suggestions:\n"+
+			`{"missing_skills": [{"skill": "...", "severity": "blocker|major|minor", `+
+			`"requirement_type": "hard|preferred|bonus", "jd_snippet": "<%d chars max>"}], `+
+			`"suggestions": [{"title": "...", "detail": "..."}]}`,
+			thinkingPrefix, maxMissing, snippetLen)
+	} else {
+		sysB = fmt.Sprintf("%sYou are an expert technical recruiter. Evaluate resume vs job description.\n\n"+
+			"Return ONLY this JSON with at most %d missing skills:\n"+
+			`{"missing_skills": [{"skill": "...", "severity": "blocker|major|minor", `+
+			`"requirement_type": "hard|preferred|bonus", "jd_snippet": "<%d chars max>"}]}`,
+			thinkingPrefix, maxMissing, snippetLen)
+	}
 
 	doCall := func(sysPrompt, callName string) (string, string, error) {
 		payload := map[string]interface{}{
@@ -205,7 +214,7 @@ func callOllamaThinking(resume, jd string, cfg config.Config) (Analysis, error) 
 			},
 			"stream":  false,
 			"format":  "json",
-			"options": map[string]interface{}{"temperature": 0.2, "num_predict": 2000, "think": false},
+			"options": map[string]interface{}{"temperature": 0.2, "num_predict": mcfg.MaxTokens, "think": false},
 		}
 		body, _ := json.Marshal(payload)
 		req, err := http.NewRequest("POST", baseURL+"/api/chat", bytes.NewReader(body))

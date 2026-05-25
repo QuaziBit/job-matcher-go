@@ -741,3 +741,61 @@ func TestStripThinking_EmptyString(t *testing.T) {
 		t.Error("empty string should return empty string")
 	}
 }
+
+// ── modeConfigs thinking entries ────────────────────────────────────────────
+
+func TestModeConfigs_ThinkingEntriesPresent(t *testing.T) {
+	for _, mode := range []string{"fast_thinking", "standard_thinking", "detailed_thinking"} {
+		if _, ok := modeConfigs[mode]; !ok {
+			t.Errorf("modeConfigs missing entry: %q", mode)
+		}
+	}
+}
+
+func TestModeConfigs_ThinkingSnippetLenFixed(t *testing.T) {
+	for _, mode := range []string{"fast_thinking", "standard_thinking", "detailed_thinking"} {
+		if modeConfigs[mode].SnippetLen != 60 {
+			t.Errorf("%s SnippetLen = %d, want 60", mode, modeConfigs[mode].SnippetLen)
+		}
+	}
+}
+
+func TestModeConfigs_ThinkingMaxMatchedFixed(t *testing.T) {
+	for _, mode := range []string{"fast_thinking", "standard_thinking", "detailed_thinking"} {
+		if modeConfigs[mode].MaxMatched != 10 {
+			t.Errorf("%s MaxMatched = %d, want 10", mode, modeConfigs[mode].MaxMatched)
+		}
+	}
+}
+
+func TestModeConfigs_ThinkingMaxMissingFixed(t *testing.T) {
+	for _, mode := range []string{"fast_thinking", "standard_thinking", "detailed_thinking"} {
+		if modeConfigs[mode].MaxMissing != 7 {
+			t.Errorf("%s MaxMissing = %d, want 7", mode, modeConfigs[mode].MaxMissing)
+		}
+	}
+}
+
+func TestModeConfigs_ThinkingMaxTokensDoubled(t *testing.T) {
+	if modeConfigs["fast_thinking"].MaxTokens != 1600 {
+		t.Errorf("fast_thinking MaxTokens = %d, want 1600", modeConfigs["fast_thinking"].MaxTokens)
+	}
+	if modeConfigs["standard_thinking"].MaxTokens != 3600 {
+		t.Errorf("standard_thinking MaxTokens = %d, want 3600", modeConfigs["standard_thinking"].MaxTokens)
+	}
+	if modeConfigs["detailed_thinking"].MaxTokens != 8192 {
+		t.Errorf("detailed_thinking MaxTokens = %d, want 8192", modeConfigs["detailed_thinking"].MaxTokens)
+	}
+}
+
+func TestModeConfigs_ThinkingSuggestionsFollowBaseMode(t *testing.T) {
+	if modeConfigs["fast_thinking"].Suggestions {
+		t.Error("fast_thinking Suggestions should be false")
+	}
+	if modeConfigs["standard_thinking"].Suggestions {
+		t.Error("standard_thinking Suggestions should be false")
+	}
+	if !modeConfigs["detailed_thinking"].Suggestions {
+		t.Error("detailed_thinking Suggestions should be true")
+	}
+}
