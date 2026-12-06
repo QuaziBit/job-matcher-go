@@ -3,6 +3,7 @@ package server
 import (
 	"log"
 	"regexp"
+	"sort"
 	"strings"
 
 	"github.com/QuaziBit/job-matcher-go/config"
@@ -41,30 +42,39 @@ var modeConfigs = map[string]ModeConfig{
 // they can reliably produce well-formed JSON for.
 var modelMaxMode = map[string]string{
 	// fast-only (small models, limited instruction following)
-	"phi3.5":        "fast",
-	"phi3.5:3.8b":   "fast",
-	"llama3.2:1b":   "fast",
-	"gemma3:1b":     "fast",
+	"gemma3:1b":   "fast",
+	"llama3.2:1b": "fast",
 	// standard-capable
-	"llama3.2:3b":    "standard",
-	"gemma3:4b":      "standard",
-	"gemma3:12b":     "standard",
-	"mistral:7b":     "standard",
-	"phi4:14b":       "standard",
 	"deepseek-r1:7b": "standard",
+	"gemma3:12b":     "standard",
+	"gemma3:4b":      "standard",
+	"llama3.2:3b":    "standard",
+	"mistral:7b":     "standard",
+	"mistral:latest": "standard",
+	"phi4:14b":       "standard",
 	"qwen2.5:7b":     "standard",
 	// detailed-capable
-	"llama3.1:8b":     "detailed",
-	"llama3.3:70b":    "detailed",
-	"gemma3:27b":      "detailed",
-	"gemma3n:e4b":     "detailed",
-	"gemma4:e2b":      "detailed",
-	"gemma4:e4b":      "detailed",
-	"gemma4:26b":      "detailed",
-	"gemma4:31b":      "detailed",
-	"mixtral:8x7b":    "detailed",
-	"deepseek-r1:14b": "detailed",
-	"qwen2.5:14b":     "detailed",
+	"deepseek-r1:14b":   "detailed",
+	"deepseek-r1:32b":   "detailed",
+	"deepseek-r1:70b":   "detailed",
+	"gemma3:27b":        "detailed",
+	"gemma3n:e4b":       "detailed",
+	"gemma4:26b":        "detailed",
+	"gemma4:31b":        "detailed",
+	"gemma4:e2b":        "detailed",
+	"gemma4:e4b":        "detailed",
+	"llama3.1:405b":     "detailed",
+	"llama3.1:70b":      "detailed",
+	"llama3.1:8b":       "detailed",
+	"llama3.3:70b":      "detailed",
+	"mixtral:8x7b":      "detailed",
+	"phi3.5:3.8b":       "detailed",
+	"qwen2.5-coder:14b": "detailed",
+	"qwen2.5-coder:32b": "detailed",
+	"qwen2.5-coder:7b":  "detailed",
+	"qwen2.5:14b":       "detailed",
+	"qwen2.5:32b":       "detailed",
+	"qwen2.5:72b":       "detailed",
 }
 
 // thinkingModels is the set of Ollama models that use a built-in reasoning
@@ -111,17 +121,27 @@ func getModelMaxMode(model string) string {
 	if mode, ok := modelMaxMode[model]; ok {
 		return mode
 	}
-	// Prefix match — longest prefix wins so "llama3.1:8b-instruct" matches "llama3.1:8b"
-	best, bestMode := "", ""
-	for prefix, mode := range modelMaxMode {
-		if strings.HasPrefix(model, prefix) && len(prefix) > len(best) {
-			best, bestMode = prefix, mode
+	// Base-name prefix match — mirrors Python's get_model_max_mode:
+	// "llama3.1:8b-instruct" and bare "llama3.1" both resolve through a
+	// known "llama3.1:*" entry. Longest entry first (name asc on ties)
+	// so more specific entries win deterministically.
+	known := make([]string, 0, len(modelMaxMode))
+	for k := range modelMaxMode {
+		known = append(known, k)
+	}
+	sort.Slice(known, func(i, j int) bool {
+		if len(known[i]) != len(known[j]) {
+			return len(known[i]) > len(known[j])
+		}
+		return known[i] < known[j]
+	})
+	for _, k := range known {
+		base := strings.SplitN(k, ":", 2)[0]
+		if strings.HasPrefix(model, base+":") || model == base {
+			return modelMaxMode[k]
 		}
 	}
-	if bestMode != "" {
-		return bestMode
-	}
-	return "detailed" // unknown models assumed capable
+	return "standard" // match Python: unknown models default to standard
 }
 
 // capModeForModel caps the requested mode to the model's known capability.

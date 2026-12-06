@@ -799,3 +799,40 @@ func TestModeConfigs_ThinkingSuggestionsFollowBaseMode(t *testing.T) {
 		t.Error("detailed_thinking Suggestions should be true")
 	}
 }
+
+// ── modelMaxMode parity with Python MODEL_MAX_MODE ──────────────────────────
+
+func TestGetModelMaxMode_UnknownDefaultsToStandard(t *testing.T) {
+	if got := getModelMaxMode("totally-unknown-model:99b"); got != "standard" {
+		t.Errorf("unknown model = %q, want standard (Python parity)", got)
+	}
+}
+
+func TestGetModelMaxMode_MistralLatestIsStandard(t *testing.T) {
+	if got := getModelMaxMode("mistral:latest"); got != "standard" {
+		t.Errorf("mistral:latest = %q, want standard", got)
+	}
+}
+
+func TestGetModelMaxMode_Phi35MatchesPython(t *testing.T) {
+	if got := getModelMaxMode("phi3.5:3.8b"); got != "detailed" {
+		t.Errorf("phi3.5:3.8b = %q, want detailed (Python parity)", got)
+	}
+}
+
+func TestGetModelMaxMode_TagVariantResolvesViaBaseName(t *testing.T) {
+	// Python matches on the base name before ":" — an unknown tag of a
+	// known family resolves through that family's entries.
+	if got := getModelMaxMode("llama3.1:8b-instruct"); got != "detailed" {
+		t.Errorf("llama3.1:8b-instruct = %q, want detailed", got)
+	}
+	if got := getModelMaxMode("gemma3:1b"); got != "fast" {
+		t.Errorf("gemma3:1b = %q, want fast (exact match)", got)
+	}
+}
+
+func TestGetModelMaxMode_QwenCoderIsDetailed(t *testing.T) {
+	if got := getModelMaxMode("qwen2.5-coder:32b"); got != "detailed" {
+		t.Errorf("qwen2.5-coder:32b = %q, want detailed", got)
+	}
+}

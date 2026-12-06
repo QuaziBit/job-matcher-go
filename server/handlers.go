@@ -689,12 +689,11 @@ func handleSavePreview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if len(description) < 50 {
-		writeError(w, http.StatusBadRequest, "description too short (min 50 chars)")
+		writeError(w, http.StatusUnprocessableEntity, "Description is too short (minimum 50 characters).")
 		return
 	}
-	// Truncate to 80 000 chars
-	if len(description) > 80000 {
-		description = description[:80000]
+	if len(description) > 8000 {
+		description = description[:8000] + "\n\n[...truncated for analysis]"
 	}
 
 	// Re-check duplicate
@@ -2262,7 +2261,7 @@ func handleCompanyMetaUpdate(w http.ResponseWriter, r *http.Request) {
 	// URLs
 	for _, field := range []string{"glassdoor_url", "indeed_url", "bbb_url", "linkedin_url", "company_url"} {
 		if v := strings.TrimSpace(r.FormValue(field)); v != "" {
-			if !strings.HasPrefix(v, "http") {
+			if !strings.HasPrefix(v, "http://") && !strings.HasPrefix(v, "https://") {
 				writeError(w, http.StatusUnprocessableEntity, field+" must start with http:// or https://")
 				return
 			}
